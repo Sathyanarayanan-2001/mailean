@@ -18,7 +18,7 @@ import { exportInboxCsv } from './js/exporter.js';
 import { buildImportPreview } from './js/csv.js';
 import { liveEntries } from './js/merge.js';
 
-export const VERSION = '1.1.2';
+export const VERSION = '1.2.0';
 export const RELEASE_DATE = '28/11/2026';
 const PAGE = 100; // rows rendered at a time keeps the DOM light on phones
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -187,12 +187,22 @@ async function setState(raw, { fromCache = false } = {}) {
   S.dropped = res.dropped;
   S.index = indexState(S.state);
   S.loadError = null;
+  suiteStatus();
   if (!fromCache) {
     await pruneHandled();
     // Keep cached email texts only for emails still in the inbox.
     if (!S.demo) await forgetBodies(new Set(S.state.messages.flatMap((m) => m.message_ids.map((id) => `body:${m.account}:${id}`))));
   }
   return true;
+}
+
+// Hub status line (backlog ML-1). Off unless switched on in Settings, and then only counts.
+function suiteStatus() {
+  if (!window.Suite || ls.get('hubStatus') !== true || !S.state) return;
+  const hidden = handledKeys();
+  const rows = S.state.messages.filter((m) => !hidden.has(m.key));
+  const n = dashboardStats(rows, { timeZone: S.tz }).actionRequired;
+  window.Suite.status('mailean', { line: n ? `${n} need${n === 1 ? 's' : ''} action` : 'Nothing needs action', badge: n || null, tone: n ? 'due' : 'ok', href: '#/inbox' });
 }
 
 async function loadCached() {
@@ -353,7 +363,7 @@ function stateBanner() {
 function viewConnect() {
   const repo = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'owner/gmail-command-center', value: S.conn ? S.conn.repo : '' });
   const token = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: 'github_pat_…' });
-  const remember = h('input', { type: 'checkbox', checked: true, id: 'remember' });
+  const remember = h('input', { type: 'checkbox', checked: false, id: 'remember' });
   const status = h('p', { class: 'muted small', role: 'status' });
   const submit = h('button', { type: 'submit', class: 'btn primary', text: 'Connect' });
   const form = h('form', {
@@ -397,7 +407,7 @@ function viewConnect() {
   field('Repository', repo, { hint: 'The private data repository, as owner/name.' }),
   field('Fine-grained token', token, { hint: 'Repository access: only this repository. Permissions: Contents read; Actions read and write.' }),
   h('div', { class: 'check' }, remember, h('label', { for: 'remember', text: 'Remember on this device' })),
-  h('p', { class: 'hint', text: 'Untick on a shared computer: the token is then forgotten when you close the tab.' }),
+  h('p', { class: 'hint', text: 'Unticked, the token is forgotten when you close this window. Ticked, it stays in this browser, where your other apps on this site could also read it.' }),
   h('div', { class: 'row' }, submit, h('a', { href: '#/guide', class: 'btn ghost', text: 'How to set this up' })),
   status);
   const demo = h('div', { class: 'card stack' },
@@ -1357,6 +1367,16 @@ function viewSettings() {
         toast('Disconnected. The token, cached inbox and cached email texts were removed from this device.');
         go('connect');
       } }, S.demo ? 'Leave demo' : 'Forget token and cached inbox') : null)));
+  const hubBox = h('input', { type: 'checkbox', id: 'hub-status', checked: ls.get('hubStatus') === true });
+  hubBox.addEventListener('change', () => {
+    ls.set('hubStatus', hubBox.checked);
+    if (hubBox.checked) suiteStatus();
+    else { try { localStorage.removeItem('suite:v1:status:mailean'); } catch { /* nothing stored */ } }
+    toast(hubBox.checked ? 'The Hub now shows how many emails need action.' : 'The Hub no longer shows Mailean counts.');
+  });
+  page.append(h('section', { class: 'card stack', 'aria-labelledby': 's-hub' }, h('h2', { id: 's-hub', text: 'Hub' }),
+    h('div', { class: 'check' }, hubBox, h('label', { for: 'hub-status', text: 'Show how many emails need action on the Hub' })),
+    h('p', { class: 'hint', text: 'Off by default. When on, only the number is shared with your other apps on this site, never subjects, senders or accounts.' })));
 
   const pass = h('input', { type: 'password', autocomplete: 'off', placeholder: 'Only if you set MAILEAN_STATE_PASSPHRASE' });
   page.append(h('section', { class: 'card stack', 'aria-labelledby': 's-pass' }, h('h2', { id: 's-pass', text: 'Encrypted state' }),
@@ -1753,6 +1773,7 @@ async function init() {
   loadConnection();
   await loadCached();
   render();
+  window.Suite?.installPalette();
   initFolderSync().catch((err) => toast(`Folder sync could not start: ${err.message}`, 'error'));
   if (S.conn || S.demo) refresh({ quiet: true });
   quickStart();

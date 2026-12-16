@@ -2,9 +2,9 @@
 // static files are served from cache and refreshed in the background.
 // Cache names start with "mailean-" because every project on this github.io
 // account shares one origin; we only ever delete our own caches.
-const CACHE = 'mailean-v1.1.2';
+const CACHE = 'mailean-v1.2.0';
 const SHELL = [
-  './', 'index.html', 'privacy.html', 'styles.css', 'app.js', 'theme-init.js', 'manifest.webmanifest', 'demo-state.json', 'demo-bodies.json',
+  './', 'index.html', 'privacy.html', 'styles.css', 'app.js', 'theme-init.js', 'suite-client.js', 'manifest.webmanifest', 'demo-state.json', 'demo-bodies.json',
   'js/dom.js', 'js/format.js', 'js/model.js', 'js/commands.js', 'js/store.js', 'js/merge.js', 'js/sync.js',
   'js/github.js', 'js/charts.js', 'js/csv.js', 'js/exporter.js', 'js/crypto.js', 'js/worker.js', 'js/mailtext.js',
   'fonts/ibm-plex-sans-latin-400-normal.woff2', 'fonts/ibm-plex-sans-latin-500-normal.woff2', 'fonts/ibm-plex-sans-latin-600-normal.woff2',

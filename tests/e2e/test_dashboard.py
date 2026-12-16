@@ -498,3 +498,25 @@ def test_reader_accessibility_axe(browser, base_url):
         res = page.evaluate("axe.run('#reader', {runOnly: ['wcag2a','wcag2aa','wcag21aa','wcag22aa']})")
         bad = [(v["id"], v["impact"], [n["target"] for n in v["nodes"]][:3]) for v in res["violations"] if v["impact"] in ("serious", "critical")]
         assert bad == [], f"{scheme}: {bad}"
+
+
+def test_hub_status_is_off_until_switched_on_and_carries_counts_only(browser, base_url):
+    """Hub backlog ML-1 and ML-3."""
+    page = new_page(browser, base_url, demo=True)
+    page.goto(base_url + "#/home")
+    page.wait_for_timeout(300)
+    assert page.evaluate("localStorage.getItem('suite:v1:status:mailean')") is None
+    page.goto(base_url + "#/settings")
+    page.get_by_label("Show how many emails need action on the Hub").check()
+    status = page.evaluate("JSON.parse(localStorage.getItem('suite:v1:status:mailean'))")
+    assert re.fullmatch(r"(\d+ needs? action|Nothing needs action)", status["line"]), status
+    assert status["href"] == "#/inbox"
+    shared = page.evaluate("Object.keys(localStorage).filter(k => k.startsWith('suite:'))")
+    assert shared == ["suite:v1:status:mailean"]
+    page.get_by_label("Show how many emails need action on the Hub").uncheck()
+    assert page.evaluate("localStorage.getItem('suite:v1:status:mailean')") is None
+    page.goto(base_url + "#/connect")
+    assert page.locator("#remember").is_checked() is False
+    page.keyboard.press("Control+K")
+    page.wait_for_selector("#suite-palette-list li")
+    assert page.errors == []
